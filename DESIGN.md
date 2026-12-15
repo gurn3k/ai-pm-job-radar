@@ -67,8 +67,15 @@ The story column (masthead, Fig. 1, method, accuracy) is capped at 760px. The ro
 - Built by `renderLedger()` from `data.json`'s `history`, one row per run, newest first. `scripts/export_site.py` appends each run's summary row; a rerun on the same date replaces it.
 - History starts at the first scheduled run (2026-10-05). The first full run and the setup test aren't in it.
 - Columns: run date (with Scheduled or By hand), scanned, kept, AI roles, ML required (of AI PM roles), Toronto PM roles (of roles doable from Canada), time, cost. Every value in mono; the latest run in full ink, older runs in `ink-soft`. No blue: the counts are Jev's, but the table isn't a judgment.
-- A Monday 6+ days after a run, with no run of its own, gets a hatched "No run on …" row. That matches the workflow, which skips a Monday within 6 days of a run on purpose, so a deliberate skip isn't shown as a miss.
+- A Monday 6+ days after a run, with no run of its own, gets a hatched "No run on …" row. That matches the workflow, which skips a Monday within 6 days of a run on purpose, so a deliberate skip isn't shown as a miss. A run dated the next day covers its Monday, because GitHub can start the job late, past midnight UTC.
 - On phones it stays a table with scanned, kept, time and cost dropped.
+
+### Fig. 3, the trend rows
+- Built by `renderTrend()` from the same `history`: one line per measure (scanned, kept, AI roles, AI PM roles requiring ML, Toronto PM or program roles) on a shared timeline spaced by date.
+- Each row has its own scale, because the measures run from about 20 to 8,000. The caption says so. Never put two measures on one axis.
+- Graphite for what code counted, blue for counts that rest on Jev's buckets.
+- Hover or keyboard focus previews a run: a crosshair through every row and a tooltip with each change from the run before. Click, tap or Enter pins a run: it's highlighted in every row and the panel below lists all seven buckets. The latest run starts pinned. Arrow keys move between runs.
+- When the model version changed before a run, the pinned panel says so.
 
 ### Source tags (borrowed from The Annotated Report)
 Every figure and stat block ends with a mono `Source:` line naming `data.json`, `eval/RESULTS.md` or the README.

@@ -85,7 +85,13 @@
         </details>
         <p class="src">Source: <a href="data.json">data.json</a> history, one row per run</p>
       </figure>
-      <p class="note">The ledger starts at the first scheduled run. Pick a missed week to see why it didn't run. A Monday within six days of a manual run is skipped on purpose and isn't counted as missed.</p>
+      <p class="note">The ledger starts at the first scheduled run. Pick a missed week to see why it didn't run. A Monday within six days of a manual run is skipped on purpose and isn't counted as missed, and neither is a Monday whose run finished the next day.</p>
+      <figure id="trend-fig" class="trend-fig" aria-labelledby="trend-cap" hidden>
+        <figcaption id="trend-cap" class="fig-title"><span class="fig-n">Fig. 3</span> What changed from run to run. Each row has its own scale, so compare shapes, not heights. Hover over a run for its numbers. Click or tap it for every bucket.</figcaption>
+        <div id="trend" class="trend" role="group" aria-label="Week-to-week change by run"></div>
+        <div id="trend-detail" class="week-detail" aria-live="polite"></div>
+        <p class="src">Source: <a href="data.json">data.json</a> history</p>
+      </figure>
     </section>
 
     <section id="accuracy" aria-labelledby="accuracy-h">
@@ -96,7 +102,7 @@
         <div><span class="big">15 of 18</span><span class="cap">on the half I labeled blind, before seeing Jev's answers</span></div>
       </div>
       <figure class="eval-chart" aria-labelledby="eval-cap">
-        <figcaption id="eval-cap" class="fig-title"><span class="fig-n">Fig. 3</span> Agreement with my labels, per question (40 postings)</figcaption>
+        <figcaption id="eval-cap" class="fig-title"><span class="fig-n">Fig. 4</span> Agreement with my labels, per question (40 postings)</figcaption>
         <div class="ebars">
           <div class="erow"><span>ML background required</span><span class="track"><span class="fill" data-v="90"></span></span><b>36/40</b></div>
           <div class="erow"><span>Engineering background required</span><span class="track"><span class="fill" data-v="85"></span></span><b>34/40</b></div>

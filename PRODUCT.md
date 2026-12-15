@@ -54,7 +54,7 @@ Voice: plain and measured. State the finding, then the evidence, then the limits
 Explicit absences the page must not fabricate:
 - No visitor, usage or traffic data.
 - No overall accuracy figure (the eval is stratified, 40 postings).
-- No week-over-week history yet: `data.json` holds only the latest run.
+- No per-role history: `data.json` keeps one summary row per run, and role lists only for the latest.
 - No users or testimonials.
 
 ## Product Principles

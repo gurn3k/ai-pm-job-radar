@@ -181,7 +181,9 @@ function renderToronto() {
 
 // Fig. 2: one row per run from data.history, newest first. A Monday 6+ days
 // after the previous run with no run of its own gets a "no run" row (the
-// workflow skips a Monday within 6 days of a run, so that's not a miss).
+// workflow skips a Monday within 6 days of a run, so that's not a miss). A run
+// dated the next day covers that Monday: GitHub can start the job hours late,
+// past midnight UTC.
 const AI = ["ai_program_or_tpm", "ai_pm_no_ml_required", "ai_pm_ml_required"];
 const day = (iso) => new Date(iso + "T12:00:00");
 const short = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -190,7 +192,9 @@ function missedMondays(older, newer) {
   const d = day(older);
   d.setDate(d.getDate() + 6);
   while (d.getDay() !== 1) d.setDate(d.getDate() + 1);
-  for (; d < day(newer); d.setDate(d.getDate() + 7)) out.push(short(d));
+  const end = day(newer);
+  end.setDate(end.getDate() - 1);
+  for (; d < end; d.setDate(d.getDate() + 7)) out.push(short(d));
   return out;
 }
 function renderLedger(history) {
@@ -219,6 +223,7 @@ function renderLedger(history) {
   $("ledger-rows").replaceChildren(...rows);
   renderWeeks(runs.slice().reverse());
   $("runs").hidden = false;
+  renderTrend(runs.slice().reverse());
 }
 
 // Fig. 2 strip: oldest to newest, one column per run, a dashed slot per missed Monday.
@@ -264,6 +269,179 @@ function renderWeeks(runs) {
   select(buttons.length - 1);
   const wrap = $("weeks").parentElement;
   wrap.scrollLeft = wrap.scrollWidth;
+}
+// Fig. 3: one row per measure on a shared timeline, each row on its own scale (the
+// measures run from about 20 to 8,000). Hover or focus previews a run; click pins it.
+const TRENDS = [
+  ["Roles scanned", "code", (h) => h.scanned],
+  ["Kept by title filter", "code", (h) => h.labeled],
+  ["AI roles", "jev", (h) => runStats(h).ai],
+  ["AI PM roles requiring ML", "jev", (h) => runStats(h).ml],
+  ["Toronto PM or program roles", "jev", (h) => h.toronto_pm],
+];
+const change = (now, then) => {
+  if (now == null || then == null) return el("span", { class: "dl flat", text: "—" });
+  const d = now - then;
+  return el("span", { class: "dl " + (d ? (d > 0 ? "up" : "down") : "flat"), text: d ? (d > 0 ? "▲ " : "▼ ") + fmt(Math.abs(d)) : "no change" });
+};
+const trigger = (h) => (h.trigger === "scheduled" ? "scheduled" : "run by hand");
+let trendWidth = 0;
+function renderTrend(runs) {
+  if (runs.length < 2) return;
+  $("trend-fig").hidden = false;
+  let pinned = runs.length - 1;
+  const draw = () => {
+    const width = $("trend").clientWidth;
+    if (!width || width === trendWidth) return;
+    trendWidth = width;
+    const narrow = width < 560;
+    const left = narrow ? 24 : 260, right = width - 28;
+    const rowH = narrow ? 84 : 70, padTop = narrow ? 42 : 26, padBottom = 12;
+    const height = rowH * TRENDS.length, total = height + 28;
+    const t0 = +day(runs[0].date), t1 = +day(runs[runs.length - 1].date);
+    const xs = runs.map((h) => left + ((+day(h.date) - t0) / (t1 - t0)) * (right - left));
+    // Each run owns the strip halfway to its neighbours, so the target is wider than the dot.
+    const edge = (i) => (i <= 0 ? left - 24 : i >= runs.length ? width : (xs[i - 1] + xs[i]) / 2);
+
+    const svg = svgEl("svg", { width, height: total, "aria-hidden": "true" });
+    const band = svgEl("rect", { class: "t-band", y: 0, height, rx: 4 });
+    const cross = svgEl("line", { class: "t-cross", y1: 0, y2: height });
+    svg.append(band, cross);
+    const dots = runs.map(() => []);
+    const labels = [];
+    TRENDS.forEach(([name, tone, get], r) => {
+      const top = r * rowH, vals = runs.map(get);
+      const known = vals.filter((v) => v != null);
+      if (r) svg.append(svgEl("line", { class: "t-rule", x1: 0, x2: width, y1: top, y2: top }));
+      const title = svgEl("text", { class: "t-name", x: 0, y: top + (narrow ? 18 : rowH / 2 + 5) });
+      title.textContent = name;
+      svg.append(title);
+      if (!known.length) return;
+      const lo = Math.min(...known), hi = Math.max(...known);
+      const y = (v) => (hi === lo ? top + (padTop + rowH - padBottom) / 2 : top + padTop + ((hi - v) / (hi - lo)) * (rowH - padTop - padBottom));
+      let d = "", pen = false;
+      vals.forEach((v, i) => {
+        if (v == null) { pen = false; return; }
+        d += `${pen ? "L" : "M"}${xs[i].toFixed(1)} ${y(v).toFixed(1)}`;
+        pen = true;
+      });
+      svg.append(svgEl("path", { class: `t-line t-${tone}`, d }));
+      vals.forEach((v, i) => {
+        if (v == null) return;
+        const dot = svgEl("circle", { class: `t-dot t-${tone}`, cx: xs[i], cy: y(v), r: 4 });
+        dots[i].push(dot);
+        svg.append(dot);
+      });
+      const first = svgEl("text", { class: "t-val muted", "text-anchor": "middle" });
+      const value = svgEl("text", { class: "t-val", "text-anchor": "middle" });
+      svg.append(first, value);
+      labels.push((i) => {
+        const put = (node, j, show) => {
+          node.textContent = show && vals[j] != null ? fmt(vals[j]) : "";
+          if (vals[j] != null) { node.setAttribute("x", xs[j]); node.setAttribute("y", y(vals[j]) - 10); }
+        };
+        put(first, 0, xs[i] - xs[0] > 48);
+        put(value, i, true);
+      });
+    });
+    // Date ticks: always the first and last, then whichever others have room.
+    let lastTick = -Infinity;
+    const endX = xs[xs.length - 1];
+    runs.forEach((h, i) => {
+      const isEnd = i === runs.length - 1;
+      if (!isEnd && (xs[i] - lastTick < 56 || endX - xs[i] < 56)) return;
+      lastTick = xs[i];
+      const tick = svgEl("text", { class: "t-date", x: xs[i], y: height + 20, "text-anchor": "middle" });
+      tick.textContent = short(day(h.date));
+      svg.append(tick);
+    });
+
+    const tip = el("div", { class: "t-tip", "aria-hidden": "true" });
+    tip.hidden = true;
+    const hits = runs.map((h, i) => {
+      const prev = runs[i - 1];
+      const summary = TRENDS.map(([name, , get]) => `${name} ${get(h) == null ? "unknown" : fmt(get(h))}`).join(", ");
+      const b = el("button", { type: "button", class: "t-hit", "aria-label": `Run of ${short(day(h.date))}. ${summary}` });
+      b.style.left = edge(i) + "px";
+      b.style.width = edge(i + 1) - edge(i) + "px";
+      b.style.height = total + "px";
+      const preview = () => {
+        if (i === pinned) return; // its breakdown is already open below
+        cross.setAttribute("x1", xs[i]); cross.setAttribute("x2", xs[i]);
+        svg.classList.add("previewing");
+        dots.forEach((ds, j) => ds.forEach((c) => c.classList.toggle("near", j === i)));
+        tip.replaceChildren(
+          el("p", { class: "t-tip-head" }, el("strong", { text: short(day(h.date)) }), ` · ${trigger(h)}`),
+          el("dl", {}, ...TRENDS.flatMap(([name, , get]) => [
+            el("dt", { text: name }),
+            el("dd", {}, get(h) == null ? "—" : fmt(get(h))),
+            el("dd", {}, prev ? change(get(h), get(prev)) : null)])),
+          el("p", { class: "t-tip-foot", text: (prev ? `Change vs ${short(day(prev.date))}. ` : "First run. ") + "Click for the full breakdown." }));
+        tip.hidden = false;
+        // Beside the crosshair, on whichever side has room.
+        const w = tip.offsetWidth;
+        const x = xs[i] + 14 + w <= width ? xs[i] + 14 : xs[i] - 14 - w;
+        tip.style.left = Math.max(0, Math.min(x, width - w)) + "px";
+      };
+      const leave = () => {
+        svg.classList.remove("previewing");
+        dots[i].forEach((c) => c.classList.remove("near"));
+        tip.hidden = true;
+      };
+      // Touch goes straight to the pinned breakdown; a tooltip would sit under the finger.
+      b.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") preview(); });
+      b.addEventListener("pointerleave", leave);
+      b.addEventListener("focus", () => { if (b.matches(":focus-visible")) preview(); });
+      b.addEventListener("blur", leave);
+      b.addEventListener("click", () => pin(i));
+      b.addEventListener("keydown", (e) => {
+        const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: runs.length - 1 }[e.key];
+        if (e.key === "Escape") leave();
+        if (to != null && hits[to]) { e.preventDefault(); hits[to].focus(); }
+      });
+      return b;
+    });
+    const pin = (i) => {
+      pinned = i;
+      tip.hidden = true;
+      svg.classList.remove("previewing");
+      dots.forEach((ds) => ds.forEach((c) => c.classList.remove("near")));
+      hits.forEach((b, j) => { b.setAttribute("aria-pressed", String(j === i)); b.tabIndex = j === i ? 0 : -1; });
+      dots.forEach((ds, j) => ds.forEach((c) => c.classList.toggle("on", j === i)));
+      const x = Math.max(edge(i), xs[i] - 24), x2 = Math.min(edge(i + 1), xs[i] + 24);
+      band.setAttribute("x", x); band.setAttribute("width", x2 - x);
+      labels.forEach((f) => f(i));
+      showTrendRun(runs, i);
+    };
+    $("trend").style.height = total + "px";
+    $("trend").replaceChildren(svg, ...hits, tip);
+    pin(pinned);
+  };
+  draw();
+  new ResizeObserver(draw).observe($("trend"));
+}
+// The pinned run in full: every bucket, its share, and the change from the run before and the first run.
+function showTrendRun(runs, i) {
+  const h = runs[i], prev = runs[i - 1], first = runs[0];
+  const b = (run, k) => (run.buckets || {})[k] || 0;
+  const long = day(h.date).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  const facts = [trigger(h), h.model, h.seconds ? h.seconds.toFixed(1) + " s" : null, "$" + h.cost_usd.toFixed(2)].filter(Boolean).join(" · ");
+  const pct = (n) => (h.labeled ? ((n / h.labeled) * 100).toFixed(1) + "%" : "—");
+  const ai = runStats(h).ai;
+  const td = (kid) => el("td", { class: "r" }, kid);
+  const head = (text, cls = "r") => el("th", { scope: "col", class: cls, text });
+  $("trend-detail").replaceChildren(
+    el("p", { class: "wd-head" }, el("strong", { text: long }), ` · ${facts}`),
+    el("p", { class: "wd-why", text: `${fmt(ai)} of ${fmt(h.labeled)} kept roles (${pct(ai)}) were AI roles. ${fmt(h.toronto)} roles could be done from Canada, ${fmt(h.toronto_pm)} of them PM or program roles.` }),
+    prev && prev.model !== h.model
+      ? el("p", { class: "t-model", text: `The model changed from ${prev.model} to ${h.model} before this run, so some of the change may come from the model, not the job market.` }) : "",
+    el("table", { class: "ledger" },
+      el("thead", {}, el("tr", {}, head("Bucket", ""), head("Roles"), head("Share", "r wide"),
+        prev ? head(`vs ${short(day(prev.date))}`) : null, i > 1 ? head(`vs ${short(day(first.date))}`) : null)),
+      el("tbody", {}, ...Object.entries(BUCKETS).map(([k, [name, g]]) => el("tr", {},
+        el("td", {}, el("span", { class: "chip" }, el("span", { class: `dot g-${g}` }), name)),
+        td(fmt(b(h, k))), el("td", { class: "r wide", text: pct(b(h, k)) }),
+        prev ? td(change(b(h, k), b(prev, k))) : null, i > 1 ? td(change(b(h, k), b(first, k))) : null)))));
 }
 // Why a scheduled Monday has no run, keyed by the label missedMondays() returns.
 const MISSED_WHY = {

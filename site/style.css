@@ -3,7 +3,7 @@
   --paper: #faf9f5; --surface: #ffffff; --ink: #1a1915; --ink-soft: #55534c; --ink-faint: #8a877d;
   --rule: #e4e1d8; --rule-strong: #1a1915;
   --code: #3b3a35; --jev: #2a78d6; --jev-ink: #1c5cab; --jev-wash: #eaf2fc;
-  --other: #9a978c; --none: #d9d6cc; --can: #0a7a4f;
+  --other: #9a978c; --none: #d9d6cc; --can: #0a7a4f; --down: #b4532a;
   --serif: "Iowan Old Style", "Charter", "Bitstream Charter", "Source Serif Pro", "Sitka Text", Cambria, Georgia, serif;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Consolas, Menlo, monospace;
@@ -14,7 +14,7 @@
     --paper: #141412; --surface: #1b1b19; --ink: #f2f0e8; --ink-soft: #c2bfb3; --ink-faint: #8d8a80;
     --rule: #2f2e2a; --rule-strong: #f2f0e8;
     --code: #a3a094; --jev: #3987e5; --jev-ink: #86b6ef; --jev-wash: #172638;
-    --other: #7d7a70; --none: #3d3c37; --can: #4cc795;
+    --other: #7d7a70; --none: #3d3c37; --can: #4cc795; --down: #e58a5f;
     color-scheme: dark;
   }
 }
@@ -143,8 +143,38 @@ button.fl.g-none { color: var(--ink-soft); }
 .week-detail dt { font-size: 0.78rem; color: var(--ink-faint); }
 .week-detail dd { margin: 0; font-family: var(--mono); font-size: 0.95rem; color: var(--ink); }
 .dl { display: block; font-size: 0.76rem; }
-.dl.up { color: var(--can); } .dl.down { color: #b4532a; } .dl.flat { color: var(--ink-faint); }
+.dl.up { color: var(--can); } .dl.down { color: var(--down); } .dl.flat { color: var(--ink-faint); }
 .ledger-table summary { cursor: pointer; font-size: 0.84rem; color: var(--ink-soft); margin: 4px 0 8px; }
+
+/* Fig. 3, the trend rows: one line per measure on a shared timeline. Graphite = code, blue = Jev. */
+.trend-fig { margin-top: 48px; }
+.trend { position: relative; border-top: 1px solid var(--rule-strong); }
+.trend svg { position: absolute; inset: 0 auto auto 0; overflow: visible; }
+.t-rule { stroke: var(--rule); }
+.t-band { fill: var(--rule); opacity: 0.6; }
+.t-cross { stroke: var(--ink-faint); stroke-dasharray: 3 3; visibility: hidden; }
+.previewing .t-cross { visibility: visible; }
+.t-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.t-line.t-code { stroke: var(--code); } .t-line.t-jev { stroke: var(--jev); }
+.t-dot { stroke: var(--paper); stroke-width: 2; }
+.t-dot.t-code { fill: var(--code); } .t-dot.t-jev { fill: var(--jev); }
+.t-dot.on, .t-dot.near { r: 6px; }
+.t-dot.on { stroke: var(--ink); }
+.t-name { font: 0.88rem var(--sans); fill: var(--ink); }
+.t-val { font: 600 0.82rem var(--mono); fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
+.t-val.muted, .t-date { font-weight: 400; fill: var(--ink-soft); }
+.t-date { font: 0.76rem var(--mono); }
+.t-hit { position: absolute; top: 0; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; }
+.t-hit:focus-visible { outline: 2px solid var(--jev); }
+.t-tip { position: absolute; top: 8px; z-index: 2; width: max-content; max-width: 100%; padding: 10px 12px; pointer-events: none; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.14); font-size: 0.82rem; }
+.story .t-tip p { margin: 0; }
+.t-tip dl { display: grid; grid-template-columns: auto auto auto; gap: 4px 14px; margin: 8px 0; }
+.t-tip dt { color: var(--ink-soft); }
+.t-tip dd { margin: 0; text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.story .t-tip .t-tip-foot { color: var(--ink-soft); font-size: 0.76rem; }
+.story .t-model { margin: 8px 0 0; font-size: 0.86rem; color: var(--ink-soft); }
+#trend-detail table { margin-top: 12px; }
+#trend-detail td { padding-top: 8px; padding-bottom: 8px; color: var(--ink); }
 
 /* Fig. 2, the run ledger: facts in mono, the latest run in full ink, missed Mondays as their own row. */
 table.ledger { border-top: 1px solid var(--rule-strong); }
